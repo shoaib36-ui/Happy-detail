@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Dragon Tiger Predictor"
+version = "1.0.0"
+id = "artifacts/dragon-tiger"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22003
+
+[services.development]
+run = "pnpm --filter @workspace/dragon-tiger run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/dragon-tiger", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/dragon-tiger/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22003"
+BASE_PATH = "/"

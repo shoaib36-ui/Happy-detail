@@ -3,20 +3,21 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Dragon Tiger Predictor API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: predictor
+    description: Dragon Tiger prediction engine
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +25,116 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /predict:
+    post:
+      operationId: getPrediction
+      tags: [predictor]
+      summary: Get next prediction based on history
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictionInput"
+      responses:
+        "200":
+          description: Prediction result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PredictionResult"
+
+  /history:
+    get:
+      operationId: getHistory
+      tags: [predictor]
+      summary: Get full game history
+      responses:
+        "200":
+          description: History list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistoryEntry"
+    post:
+      operationId: addHistory
+      tags: [predictor]
+      summary: Add a result to history
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HistoryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryEntry"
+    delete:
+      operationId: clearHistory
+      tags: [predictor]
+      summary: Clear all history
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /patterns:
+    get:
+      operationId: getPatterns
+      tags: [predictor]
+      summary: Get all tracked patterns with their success rates
+      responses:
+        "200":
+          description: Pattern performance data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PatternStat"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [predictor]
+      summary: Get overall prediction accuracy stats
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
+  /backtest:
+    post:
+      operationId: runBacktest
+      tags: [predictor]
+      summary: Run backtest on provided history sequence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BacktestInput"
+      responses:
+        "200":
+          description: Backtest result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BacktestResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +145,278 @@ components:
       required:
         - status
 
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+
+    PredictionInput:
+      type: object
+      properties:
+        history:
+          type: array
+          items:
+            type: string
+            enum: [D, T, T]
+          description: Recent results D=Dragon T=Tiger
+      required:
+        - history
+
+    PredictionResult:
+      type: object
+      properties:
+        prediction:
+          type: string
+          enum: [D, T]
+        confidence:
+          type: number
+          description: Confidence 0-100
+        confidenceLabel:
+          type: string
+          description: Low / Medium / High / Very High
+        signals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Signal"
+        topPatterns:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatternSignal"
+        streakInfo:
+          $ref: "#/components/schemas/StreakInfo"
+        aiLayerScore:
+          type: number
+          description: Weighted AI score -1 to +1 (positive=Dragon, negative=Tiger)
+      required:
+        - prediction
+        - confidence
+        - confidenceLabel
+        - signals
+        - topPatterns
+        - streakInfo
+        - aiLayerScore
+
+    Signal:
+      type: object
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+        weight:
+          type: number
+        direction:
+          type: string
+          enum: [D, T, NEUTRAL]
+      required:
+        - name
+        - value
+        - weight
+        - direction
+
+    PatternSignal:
+      type: object
+      properties:
+        pattern:
+          type: string
+        prediction:
+          type: string
+          enum: [D, T]
+        successRate:
+          type: number
+        sampleSize:
+          type: integer
+        weight:
+          type: number
+      required:
+        - pattern
+        - prediction
+        - successRate
+        - sampleSize
+        - weight
+
+    StreakInfo:
+      type: object
+      properties:
+        current:
+          type: string
+          enum: [D, T]
+        length:
+          type: integer
+        breakProbability:
+          type: number
+      required:
+        - current
+        - length
+        - breakProbability
+
+    HistoryInput:
+      type: object
+      properties:
+        result:
+          type: string
+          enum: [D, T]
+        predictedResult:
+          type: ["string", "null"]
+          enum: [D, T, null]
+        wasCorrect:
+          type: ["boolean", "null"]
+      required:
+        - result
+
+    HistoryEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        result:
+          type: string
+          enum: [D, T]
+        predictedResult:
+          type: ["string", "null"]
+        wasCorrect:
+          type: ["boolean", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - result
+        - createdAt
+
+    PatternStat:
+      type: object
+      properties:
+        pattern:
+          type: string
+        nextD:
+          type: integer
+        nextT:
+          type: integer
+        totalSeen:
+          type: integer
+        successRate:
+          type: number
+        dominantNext:
+          type: string
+          enum: [D, T]
+        lastUpdated:
+          type: string
+      required:
+        - pattern
+        - nextD
+        - nextT
+        - totalSeen
+        - successRate
+        - dominantNext
+        - lastUpdated
+
+    Stats:
+      type: object
+      properties:
+        totalPredictions:
+          type: integer
+        correctPredictions:
+          type: integer
+        accuracy:
+          type: number
+        dragonWins:
+          type: integer
+        tigerWins:
+          type: integer
+        dragonPercent:
+          type: number
+        tigerPercent:
+          type: number
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        last10Accuracy:
+          type: number
+        patternCount:
+          type: integer
+      required:
+        - totalPredictions
+        - correctPredictions
+        - accuracy
+        - dragonWins
+        - tigerWins
+        - dragonPercent
+        - tigerPercent
+        - currentStreak
+        - longestStreak
+        - last10Accuracy
+        - patternCount
+
+    BacktestInput:
+      type: object
+      properties:
+        sequence:
+          type: array
+          items:
+            type: string
+            enum: [D, T]
+          minItems: 10
+          description: Historical sequence to test the engine against
+        windowSize:
+          type: integer
+          default: 5
+          description: How many past results to use per prediction
+      required:
+        - sequence
+
+    BacktestResult:
+      type: object
+      properties:
+        totalRounds:
+          type: integer
+        correct:
+          type: integer
+        accuracy:
+          type: number
+        dragonAccuracy:
+          type: number
+        tigerAccuracy:
+          type: number
+        roundResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/BacktestRound"
+      required:
+        - totalRounds
+        - correct
+        - accuracy
+        - dragonAccuracy
+        - tigerAccuracy
+        - roundResults
+
+    BacktestRound:
+      type: object
+      properties:
+        round:
+          type: integer
+        history:
+          type: string
+        predicted:
+          type: string
+          enum: [D, T]
+        actual:
+          type: string
+          enum: [D, T]
+        correct:
+          type: boolean
+        confidence:
+          type: number
+      required:
+        - round
+        - history
+        - predicted
+        - actual
+        - correct
+        - confidence
