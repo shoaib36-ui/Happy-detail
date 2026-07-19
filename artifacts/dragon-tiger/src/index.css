@@ -74,40 +74,40 @@
   --elevate-1: rgba(255, 255, 255, 0.04);
   --elevate-2: rgba(255, 255, 255, 0.09);
 
-  /* Deep dark background */
-  --background: 240 20% 5%;
+  /* PAK 555 HACK — navy dark background */
+  --background: 240 60% 11%;
   --foreground: 210 20% 98%;
 
-  --border: 240 10% 15%;
+  --border: 240 40% 20%;
   
-  --card: 240 20% 7%;
+  --card: 240 55% 13%;
   --card-foreground: 210 20% 98%;
-  --card-border: 240 15% 15%;
+  --card-border: 240 40% 22%;
 
-  --sidebar: 240 20% 5%;
+  --sidebar: 240 60% 11%;
   --sidebar-foreground: 210 20% 98%;
-  --sidebar-border: 240 10% 12%;
-  --sidebar-primary: 0 84% 60%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 240 10% 15%;
+  --sidebar-border: 240 40% 18%;
+  --sidebar-primary: 45 96% 53%;
+  --sidebar-primary-foreground: 240 60% 11%;
+  --sidebar-accent: 240 40% 17%;
   --sidebar-accent-foreground: 210 20% 98%;
-  --sidebar-ring: 240 10% 30%;
+  --sidebar-ring: 240 40% 30%;
 
-  --popover: 240 20% 7%;
+  --popover: 240 55% 13%;
   --popover-foreground: 210 20% 98%;
-  --popover-border: 240 15% 15%;
+  --popover-border: 240 40% 22%;
 
-  /* Primary is a neon accent, maybe purple or bright white */
-  --primary: 0 0% 100%;
-  --primary-foreground: 240 20% 5%;
+  /* Primary = Yellow accent (PAK 555 HACK) */
+  --primary: 45 96% 53%;
+  --primary-foreground: 240 60% 11%;
 
-  --secondary: 240 15% 12%;
+  --secondary: 240 40% 17%;
   --secondary-foreground: 210 20% 98%;
 
-  --muted: 240 15% 12%;
-  --muted-foreground: 240 10% 65%;
+  --muted: 240 40% 17%;
+  --muted-foreground: 240 20% 60%;
 
-  --accent: 240 15% 15%;
+  --accent: 240 40% 20%;
   --accent-foreground: 210 20% 98%;
 
   /* Dragon Red */
@@ -115,19 +115,19 @@
   --destructive-foreground: 0 0% 100%;
 
   /* Inputs */
-  --input: 240 15% 15%;
-  --ring: 240 15% 25%;
+  --input: 240 40% 18%;
+  --ring: 45 96% 53%;
   
   /* Charts */
-  --chart-1: 0 84% 60%; /* Red/Dragon */
-  --chart-2: 217 91% 60%; /* Blue/Tiger */
-  --chart-3: 142 71% 45%; /* Green */
-  --chart-4: 45 93% 47%; /* Yellow */
+  --chart-1: 0 84% 60%;    /* Red/Dragon */
+  --chart-2: 217 91% 60%;  /* Blue/Tiger */
+  --chart-3: 142 71% 45%;  /* Green */
+  --chart-4: 45 93% 47%;   /* Yellow */
   --chart-5: 280 65% 60%;
 
   --app-font-sans: 'Inter', sans-serif;
   --app-font-mono: 'JetBrains Mono', monospace;
-  --radius: 0.25rem;
+  --radius: 0.5rem;
 
   --shadow-2xs: 0px 2px 0px 0px rgba(0,0,0,0.5);
   --shadow-xs: 0px 2px 0px 0px rgba(0,0,0,0.5);

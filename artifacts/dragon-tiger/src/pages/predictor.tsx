@@ -8,33 +8,125 @@ import {
   getGetPatternsQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Activity, Target, Zap, ShieldAlert, Crosshair, BarChart3 } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
+import { Loader2, Zap, ListTree } from "lucide-react";
+
+// ── Big Road Component ──────────────────────────────────────────────────────
+// Classic Dragon Tiger road: same result stacks down in a column (max 6 rows),
+// result change starts a new column. Newest results on the right.
+function BigRoad({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
+  const MAX_ROWS = 6;
+
+  // Build columns
+  const columns: string[][] = useMemo(() => {
+    const cols: string[][] = [];
+    let current: string[] = [];
+    let lastResult = "";
+
+    for (const entry of beadPlate) {
+      const r = entry.result;
+      if (r !== lastResult && lastResult !== "") {
+        cols.push(current);
+        current = [];
+      }
+      current.push(r);
+      lastResult = r;
+
+      // If column exceeds max rows, start a new column (forced wrap)
+      if (current.length >= MAX_ROWS) {
+        cols.push(current);
+        current = [];
+        lastResult = "";
+      }
+    }
+    if (current.length > 0) cols.push(current);
+    return cols;
+  }, [beadPlate]);
+
+  // Keep last N columns that fit on screen
+  const visibleCols = columns.slice(-18);
+
+  return (
+    <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#2a2a5a] flex items-center justify-between">
+        <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">
+          🎯 Big Road Pattern
+        </span>
+        <span className="text-gray-500 text-xs font-mono">n={beadPlate.length}</span>
+      </div>
+
+      <div className="p-4 overflow-x-auto">
+        {beadPlate.length === 0 ? (
+          <p className="text-gray-600 text-sm font-mono py-4 text-center">
+            Record results to see the Big Road pattern
+          </p>
+        ) : (
+          <div
+            className="inline-grid gap-1"
+            style={{
+              gridTemplateRows: `repeat(${MAX_ROWS}, 2rem)`,
+              gridTemplateColumns: `repeat(${visibleCols.length}, 2rem)`,
+            }}
+          >
+            {visibleCols.map((col, colIdx) =>
+              Array.from({ length: MAX_ROWS }).map((_, rowIdx) => {
+                const result = col[rowIdx];
+                if (!result) {
+                  return (
+                    <div
+                      key={`${colIdx}-${rowIdx}`}
+                      className="w-8 h-8 rounded-full border border-[#2a2a5a]/30"
+                    />
+                  );
+                }
+                const isD = result === "D";
+                return (
+                  <div
+                    key={`${colIdx}-${rowIdx}`}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs border-2 animate-in zoom-in-50 duration-300 ${
+                      isD
+                        ? "bg-red-600 border-red-400 text-white shadow-[0_0_8px_rgba(239,68,68,0.6)]"
+                        : "bg-blue-600 border-blue-400 text-white shadow-[0_0_8px_rgba(96,165,250,0.6)]"
+                    }`}
+                  >
+                    {result}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Legend */}
+      <div className="px-4 pb-3 flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded-full bg-red-600 border border-red-400" />
+          <span className="text-gray-400 text-xs font-bold">Dragon</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded-full bg-blue-600 border border-blue-400" />
+          <span className="text-gray-400 text-xs font-bold">Tiger</span>
+        </div>
+        <span className="text-gray-600 text-xs ml-auto">Same result = down ↓ | Change = new column →</span>
+      </div>
+    </div>
+  );
+}
 
 export default function PredictorPage() {
   const queryClient = useQueryClient();
-  
-  // History query
+
   const { data: history = [], isLoading: isLoadingHistory } = useGetHistory({
     query: { queryKey: getGetHistoryQueryKey() }
   });
 
-  // Extract history string array for prediction
-  const historySequence = useMemo(() => {
-    return history.slice(0, 50).map(h => h.result); // Get most recent 50
-  }, [history]);
+  const historySequence = useMemo(() => history.slice(0, 50).map(h => h.result), [history]);
+  const beadPlate = useMemo(() => [...history].reverse().slice(-40), [history]);
 
-  // Reverse history for the bead plate (oldest to newest in the grid)
-  const beadPlate = useMemo(() => {
-    return [...history].reverse().slice(-40); // show up to 40 beads
-  }, [history]);
-
-  // Mutations
   const { mutate: getPrediction, data: predictionResult, isPending: isPredicting } = useGetPrediction();
   const { mutate: addHistory, isPending: isAdding } = useAddHistory({
     mutation: {
       onSuccess: () => {
-        // Invalidate all related queries
         queryClient.invalidateQueries({ queryKey: getGetHistoryQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetStatsQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetPatternsQueryKey() });
@@ -42,7 +134,6 @@ export default function PredictorPage() {
     }
   });
 
-  // Auto-fetch prediction when history changes
   const prevSequenceRef = useRef<string>("");
   useEffect(() => {
     const seqStr = historySequence.join("");
@@ -54,8 +145,6 @@ export default function PredictorPage() {
 
   const handleInput = (result: "D" | "T") => {
     if (isAdding) return;
-    
-    // Add to history
     addHistory({
       data: {
         result,
@@ -65,252 +154,211 @@ export default function PredictorPage() {
     });
   };
 
-  // Render variables
   const pData = predictionResult;
   const isD = pData?.prediction === "D";
   const isT = pData?.prediction === "T";
 
-  const getConfidenceColor = (conf: number) => {
-    if (conf >= 80) return "bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]";
-    if (conf >= 60) return "bg-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.8)]";
-    if (conf >= 40) return "bg-orange-500";
-    return "bg-gray-500";
-  };
-
-  const getConfidenceText = (conf: number) => {
-    if (conf >= 80) return "text-green-500";
-    if (conf >= 60) return "text-yellow-500";
-    if (conf >= 40) return "text-orange-500";
-    return "text-gray-500";
-  };
+  const confColor = (c: number) =>
+    c >= 80 ? "#22c55e" : c >= 60 ? "#f5c518" : c >= 40 ? "#f97316" : "#6b7280";
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-20">
-      {/* Top Section - Predictor & Inputs */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Main Terminal Display */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
-          <div className="bg-card border border-border rounded-xl overflow-hidden relative">
-            {/* Header */}
-            <div className="bg-secondary/50 border-b border-border px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-2 font-mono text-sm font-bold text-muted-foreground">
-                <Target className="w-4 h-4" />
-                TARGET_ACQUISITION
-              </div>
-              <div className="flex gap-2">
-                <div className={`h-2 w-2 rounded-full ${isPredicting ? 'bg-yellow-500 animate-pulse' : 'bg-green-500'}`} />
-              </div>
-            </div>
+    <div className="max-w-lg mx-auto px-4 py-5 space-y-4">
 
-            {/* Content */}
-            <div className="p-8 flex flex-col items-center justify-center min-h-[250px] relative z-10">
-              {/* Background watermark */}
-              <div className="absolute inset-0 opacity-5 pointer-events-none flex items-center justify-center">
-                <Target className="w-64 h-64" />
-              </div>
-
-              {!pData ? (
-                <div className="flex flex-col items-center gap-4 text-muted-foreground">
-                  <Activity className="w-12 h-12 animate-pulse" />
-                  <p className="font-mono text-lg uppercase">Awaiting Data Sequence...</p>
-                </div>
-              ) : (
-                <div className="w-full flex flex-col items-center gap-8 animate-in fade-in zoom-in duration-500">
-                  <div className="flex items-center justify-center gap-12 w-full">
-                    <div className={`flex flex-col items-center transition-all ${isD ? 'scale-110' : 'opacity-30'}`}>
-                      <div className={`text-6xl md:text-8xl font-black tracking-tighter ${isD ? 'text-red-500 text-glow-red' : 'text-muted'}`}>
-                        D
-                      </div>
-                      <span className="font-mono mt-2 font-bold tracking-widest uppercase">Dragon</span>
-                    </div>
-
-                    <div className="flex flex-col items-center justify-center px-4">
-                      <Zap className={`w-10 h-10 ${isD ? 'text-red-500' : 'text-blue-500'} animate-pulse`} />
-                      <span className="font-mono font-bold mt-2 text-xl">VS</span>
-                    </div>
-
-                    <div className={`flex flex-col items-center transition-all ${isT ? 'scale-110' : 'opacity-30'}`}>
-                      <div className={`text-6xl md:text-8xl font-black tracking-tighter ${isT ? 'text-blue-500 text-glow-blue' : 'text-muted'}`}>
-                        T
-                      </div>
-                      <span className="font-mono mt-2 font-bold tracking-widest uppercase">Tiger</span>
-                    </div>
-                  </div>
-
-                  <div className="w-full max-w-md space-y-2 mt-4">
-                    <div className="flex justify-between font-mono text-sm uppercase">
-                      <span className="text-muted-foreground">Sys.Confidence</span>
-                      <span className={`font-bold ${getConfidenceText(pData.confidence)}`}>
-                        {pData.confidence.toFixed(1)}% [{pData.confidenceLabel}]
-                      </span>
-                    </div>
-                    <Progress 
-                      value={pData.confidence} 
-                      className="h-3 bg-secondary/50" 
-                      indicatorClassName={getConfidenceColor(pData.confidence)} 
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Road Map (Bead Plate) */}
-          <div className="bg-card border border-border rounded-xl overflow-hidden">
-            <div className="bg-secondary/50 border-b border-border px-4 py-2 flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-muted-foreground uppercase flex items-center gap-2">
-                <BarChart3 className="w-3 h-3" />
-                Live Sequence Map
-              </span>
-              <span className="font-mono text-xs text-muted-foreground">n={beadPlate.length}</span>
-            </div>
-            <div className="p-4 overflow-x-auto">
-              <div className="flex gap-2 min-w-max">
-                {beadPlate.length === 0 ? (
-                  <div className="text-muted-foreground font-mono text-sm py-2">No history</div>
-                ) : (
-                  beadPlate.map((entry, idx) => (
-                    <div 
-                      key={idx} 
-                      className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                        entry.result === 'D' 
-                          ? 'bg-red-500/20 text-red-500 border border-red-500/50 box-glow-red' 
-                          : 'bg-blue-500/20 text-blue-500 border border-blue-500/50 box-glow-blue'
-                      } animate-in zoom-in-50 duration-300`}
-                    >
-                      {entry.result}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
+      {/* NEXT PREDICTION card */}
+      <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden shadow-xl">
+        <div className="px-5 py-3 border-b border-[#2a2a5a] flex items-center justify-between">
+          <span className="text-[#f97316] font-black tracking-widest text-sm uppercase flex items-center gap-2">
+            <Zap className="w-4 h-4" /> NEXT PREDICTION
+          </span>
+          <span className={`w-2.5 h-2.5 rounded-full ${isPredicting ? "bg-yellow-400 animate-pulse" : "bg-green-400"}`} />
         </div>
 
-        {/* Right Sidebar - Inputs & Analytics */}
-        <div className="space-y-6">
-          {/* Input Controls */}
-          <div className="bg-card border border-border rounded-xl p-4 space-y-4 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-500 via-purple-500 to-blue-500" />
-            
-            <h3 className="font-mono text-sm font-bold text-muted-foreground uppercase flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4" />
-              Record Outcome
-            </h3>
-            
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                onClick={() => handleInput("D")}
-                disabled={isAdding}
-                className="relative group h-24 rounded-lg bg-card border-2 border-red-900/50 hover:border-red-500 hover:box-glow-red transition-all duration-300 disabled:opacity-50 overflow-hidden flex flex-col items-center justify-center"
-              >
-                <div className="absolute inset-0 bg-red-500/5 group-hover:bg-red-500/10 transition-colors" />
-                <span className="text-3xl font-black text-red-500 group-hover:scale-110 transition-transform">D</span>
-                <span className="font-mono text-xs text-red-500/80 mt-1 uppercase">Dragon</span>
-              </button>
-              
-              <button
-                onClick={() => handleInput("T")}
-                disabled={isAdding}
-                className="relative group h-24 rounded-lg bg-card border-2 border-blue-900/50 hover:border-blue-500 hover:box-glow-blue transition-all duration-300 disabled:opacity-50 overflow-hidden flex flex-col items-center justify-center"
-              >
-                <div className="absolute inset-0 bg-blue-500/5 group-hover:bg-blue-500/10 transition-colors" />
-                <span className="text-3xl font-black text-blue-500 group-hover:scale-110 transition-transform">T</span>
-                <span className="font-mono text-xs text-blue-500/80 mt-1 uppercase">Tiger</span>
-              </button>
-            </div>
-          </div>
-
-          {/* AI Signals */}
-          {pData?.signals && pData.signals.length > 0 && (
-            <div className="bg-card border border-border rounded-xl overflow-hidden">
-              <div className="bg-secondary/50 border-b border-border px-4 py-2">
-                <span className="font-mono text-xs font-bold text-muted-foreground uppercase flex items-center gap-2">
-                  <Crosshair className="w-3 h-3" />
-                  Neural Signals
-                </span>
-              </div>
-              <div className="p-4 space-y-3">
-                {pData.signals.map((signal, idx) => {
-                  const isD = signal.direction === 'D';
-                  const isNeutral = signal.direction === 'NEUTRAL';
-                  const colorClass = isNeutral ? 'text-gray-500 bg-gray-500' : isD ? 'text-red-500 bg-red-500' : 'text-blue-500 bg-blue-500';
-                  const textColor = isNeutral ? 'text-gray-400' : isD ? 'text-red-400' : 'text-blue-400';
-                  
-                  return (
-                    <div key={idx} className="space-y-1">
-                      <div className="flex justify-between text-xs font-mono">
-                        <span className="text-foreground">{signal.name}</span>
-                        <span className={`font-bold ${textColor}`}>{signal.value}</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden">
-                        <div 
-                          className={`h-full ${colorClass}`}
-                          style={{ width: `${signal.weight * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Streak Info */}
-          {pData?.streakInfo && pData.streakInfo.length >= 2 && (
-            <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between">
-              <div>
-                <div className="font-mono text-xs text-muted-foreground uppercase mb-1">Active Streak</div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-2xl font-black ${pData.streakInfo.current === 'D' ? 'text-red-500' : 'text-blue-500'}`}>
-                    {pData.streakInfo.current}
-                  </span>
-                  <span className="font-mono text-xl font-bold">x{pData.streakInfo.length}</span>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="font-mono text-xs text-muted-foreground uppercase mb-1">Break Prob.</div>
-                <div className="font-mono text-lg text-yellow-500 font-bold">
-                  {(pData.streakInfo.breakProbability * 100).toFixed(1)}%
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Top Patterns */}
-          {pData?.topPatterns && pData.topPatterns.length > 0 && (
-            <div className="bg-card border border-border rounded-xl overflow-hidden">
-              <div className="bg-secondary/50 border-b border-border px-4 py-2">
-                <span className="font-mono text-xs font-bold text-muted-foreground uppercase flex items-center gap-2">
-                  <ListTree className="w-3 h-3" />
-                  Dominant Patterns
-                </span>
-              </div>
-              <div className="p-0">
-                {pData.topPatterns.map((pattern, idx) => (
-                  <div key={idx} className="px-4 py-3 border-b border-border last:border-0 flex items-center justify-between">
-                    <div className="flex gap-1">
-                      {pattern.pattern.split('').map((char, i) => (
-                        <span key={i} className={`w-4 h-4 rounded text-[9px] flex items-center justify-center font-bold ${char === 'D' ? 'bg-red-500/20 text-red-500' : 'bg-blue-500/20 text-blue-500'}`}>
-                          {char}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="text-right font-mono">
-                      <div className="text-xs text-muted-foreground">predicts <span className={pattern.prediction === 'D' ? 'text-red-500 font-bold' : 'text-blue-500 font-bold'}>{pattern.prediction}</span></div>
-                      <div className="text-sm font-bold text-green-400">{(pattern.successRate * 100).toFixed(1)}%</div>
-                    </div>
+        <div className="p-6 flex flex-col items-center gap-5 min-h-[200px] justify-center">
+          {!pData ? (
+            <div className="flex flex-col items-center gap-3 text-gray-500">
+              {isPredicting ? (
+                <Loader2 className="w-10 h-10 animate-spin text-[#f5c518]" />
+              ) : (
+                <>
+                  <div className="w-14 h-14 rounded-full bg-[#f97316]/10 border-2 border-[#f97316]/30 flex items-center justify-center">
+                    <Zap className="w-6 h-6 text-[#f97316]/50" />
                   </div>
-                ))}
+                  <p className="text-sm font-bold tracking-widest uppercase text-gray-500">Record a result to start</p>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="w-full flex flex-col items-center gap-4 animate-in fade-in zoom-in duration-400">
+              {/* D vs T display */}
+              <div className="flex items-center justify-center gap-8 w-full">
+                <div className={`flex flex-col items-center transition-all duration-300 ${isD ? "scale-110" : "opacity-25"}`}>
+                  <div className={`text-7xl font-black ${isD ? "text-red-500 drop-shadow-[0_0_20px_rgba(239,68,68,0.8)]" : "text-gray-600"}`}>D</div>
+                  <span className="text-xs font-bold tracking-widest text-gray-400 mt-1 uppercase">Dragon</span>
+                </div>
+
+                <div className="flex flex-col items-center">
+                  <Zap className={`w-8 h-8 ${isD ? "text-red-500" : "text-blue-500"} animate-pulse`} />
+                  <span className="text-gray-500 font-black text-sm mt-1">VS</span>
+                </div>
+
+                <div className={`flex flex-col items-center transition-all duration-300 ${isT ? "scale-110" : "opacity-25"}`}>
+                  <div className={`text-7xl font-black ${isT ? "text-blue-400 drop-shadow-[0_0_20px_rgba(96,165,250,0.8)]" : "text-gray-600"}`}>T</div>
+                  <span className="text-xs font-bold tracking-widest text-gray-400 mt-1 uppercase">Tiger</span>
+                </div>
+              </div>
+
+              {/* Confidence bar */}
+              <div className="w-full space-y-2 mt-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-gray-400 uppercase tracking-widest">Confidence</span>
+                  <span style={{ color: confColor(pData.confidence) }} className="font-black">
+                    {pData.confidence.toFixed(1)}% — {pData.confidenceLabel}
+                  </span>
+                </div>
+                <div className="h-3 rounded-full bg-[#0b0b2e] border border-[#2a2a5a] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-700"
+                    style={{ width: `${pData.confidence}%`, backgroundColor: confColor(pData.confidence), boxShadow: `0 0 10px ${confColor(pData.confidence)}88` }}
+                  />
+                </div>
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {/* Dragon / Tiger buttons */}
+      <div className="grid grid-cols-2 gap-4">
+        <button
+          onClick={() => handleInput("D")}
+          disabled={isAdding}
+          className="relative group h-28 rounded-2xl bg-[#13133a] border-2 border-red-900/40 hover:border-red-500 transition-all duration-300 disabled:opacity-50 flex flex-col items-center justify-center gap-1 active:scale-95"
+        >
+          <div className="absolute inset-0 rounded-2xl bg-red-500/0 group-hover:bg-red-500/8 transition-colors" />
+          {isAdding ? (
+            <Loader2 className="w-8 h-8 text-red-500 animate-spin" />
+          ) : (
+            <>
+              <span className="text-4xl font-black text-red-500 group-hover:scale-110 transition-transform drop-shadow-[0_0_10px_rgba(239,68,68,0.6)]">D</span>
+              <span className="text-xs font-bold tracking-widest text-red-400/80 uppercase">Dragon</span>
+            </>
+          )}
+        </button>
+
+        <button
+          onClick={() => handleInput("T")}
+          disabled={isAdding}
+          className="relative group h-28 rounded-2xl bg-[#13133a] border-2 border-blue-900/40 hover:border-blue-500 transition-all duration-300 disabled:opacity-50 flex flex-col items-center justify-center gap-1 active:scale-95"
+        >
+          <div className="absolute inset-0 rounded-2xl bg-blue-500/0 group-hover:bg-blue-500/8 transition-colors" />
+          {isAdding ? (
+            <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
+          ) : (
+            <>
+              <span className="text-4xl font-black text-blue-400 group-hover:scale-110 transition-transform drop-shadow-[0_0_10px_rgba(96,165,250,0.6)]">T</span>
+              <span className="text-xs font-bold tracking-widest text-blue-400/80 uppercase">Tiger</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Big Road Pattern */}
+      <BigRoad beadPlate={beadPlate} />
+
+      {/* AI Signals */}
+      {pData?.signals && pData.signals.length > 0 && (
+        <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#2a2a5a]">
+            <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">⚡ AI Signal Layers</span>
+          </div>
+          <div className="p-4 space-y-4">
+            {pData.signals.map((signal, idx) => {
+              const dSig = signal.direction === "D";
+              const neutral = signal.direction === "NEUTRAL";
+              const col = neutral ? "#6b7280" : dSig ? "#ef4444" : "#60a5fa";
+              return (
+                <div key={idx} className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span className="text-gray-300">{signal.name}</span>
+                    <span style={{ color: col }}>{signal.value}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[#0b0b2e] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-700"
+                      style={{ width: `${signal.weight * 100}%`, backgroundColor: col, boxShadow: `0 0 6px ${col}66` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Streak */}
+      {pData?.streakInfo && pData.streakInfo.length >= 2 && (
+        <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div className="text-xs text-gray-500 uppercase tracking-widest font-bold mb-1">Active Streak</div>
+            <div className="flex items-center gap-2">
+              <span className={`text-3xl font-black ${pData.streakInfo.current === "D" ? "text-red-500" : "text-blue-400"}`}>
+                {pData.streakInfo.current}
+              </span>
+              <span className="font-black text-xl text-white">×{pData.streakInfo.length}</span>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-xs text-gray-500 uppercase tracking-widest font-bold mb-1">Break Probability</div>
+            <div className="text-2xl font-black text-[#f5c518]">
+              {(pData.streakInfo.breakProbability * 100).toFixed(1)}%
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top Patterns */}
+      {pData?.topPatterns && pData.topPatterns.length > 0 && (
+        <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#2a2a5a] flex items-center gap-2">
+            <ListTree className="w-4 h-4 text-[#f5c518]" />
+            <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">Dominant Patterns</span>
+          </div>
+          <div>
+            {pData.topPatterns.map((pattern, idx) => (
+              <div key={idx} className="px-4 py-3 border-b border-[#2a2a5a]/50 last:border-0 flex items-center justify-between">
+                <div className="flex gap-1">
+                  {pattern.pattern.split("").map((char, i) => (
+                    <span key={i} className={`w-5 h-5 rounded text-[9px] flex items-center justify-center font-black ${char === "D" ? "bg-red-500/20 text-red-400 border border-red-500/30" : "bg-blue-500/20 text-blue-400 border border-blue-500/30"}`}>
+                      {char}
+                    </span>
+                  ))}
+                </div>
+                <div className="text-right text-xs font-mono">
+                  <div className="text-gray-400">→ <span className={`font-black ${pattern.prediction === "D" ? "text-red-400" : "text-blue-400"}`}>{pattern.prediction}</span></div>
+                  <div className="text-green-400 font-black">{(pattern.successRate * 100).toFixed(1)}%</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Social links at bottom of predictor too */}
+      <div className="pt-2 space-y-3">
+        <a href="https://chat.whatsapp.com/" target="_blank" rel="noopener noreferrer"
+          className="flex items-center justify-center gap-3 w-full py-3.5 rounded-xl bg-[#25d366] hover:bg-[#1ebe5d] text-white font-bold text-sm tracking-widest uppercase transition-all active:scale-95 shadow-lg">
+          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          JOIN WHATSAPP GROUP
+        </a>
+        <div className="grid grid-cols-2 gap-3">
+          <a href="#" className="flex items-center justify-center gap-2 py-3 rounded-xl bg-[#7c3aed] hover:bg-[#6d28d9] text-white font-bold text-xs tracking-widest uppercase transition-all active:scale-95">
+            🎮 GAME DOWNLOAD
+          </a>
+          <a href="https://youtube.com/" target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 py-3 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold text-xs tracking-widest uppercase transition-all active:scale-95">
+            ▶ YOUTUBE
+          </a>
+        </div>
+      </div>
     </div>
   );
 }
-
-// Ensure lucide icon ListTree is imported properly in components if missing
-import { ListTree } from "lucide-react";

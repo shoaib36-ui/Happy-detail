@@ -6,7 +6,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
 
   const navItems = [
-    { href: "/", label: "Predictor", icon: Activity },
+    { href: "/", label: "Predict", icon: Activity },
     { href: "/history", label: "History", icon: History },
     { href: "/patterns", label: "Patterns", icon: ListTree },
     { href: "/backtest", label: "Backtest", icon: Settings2 },
@@ -14,70 +14,58 @@ export function Shell({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <div className="flex h-screen w-full bg-background overflow-hidden text-foreground">
-      {/* Sidebar */}
-      <div className="w-64 border-r border-border bg-card flex flex-col hidden md:flex">
-        <div className="p-6 border-b border-border">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded bg-gradient-to-br from-red-500 to-blue-500 flex items-center justify-center">
-              <Activity className="w-5 h-5 text-white" />
-            </div>
-            <h1 className="text-xl font-bold tracking-tight font-mono uppercase">
-              D<span className="text-red-500">/</span>T Engine
-            </h1>
+    <div className="min-h-screen w-full bg-[#0b0b2e] text-white flex flex-col">
+      {/* Top Header */}
+      <header className="w-full bg-[#0b0b2e] border-b border-[#1e1e50] px-4 py-4 flex flex-col items-center gap-2 sticky top-0 z-50 shadow-lg">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-[#f5c518] flex items-center justify-center shadow-[0_0_12px_rgba(245,197,24,0.5)]">
+            <span className="text-sm font-black text-[#0b0b2e]">PK</span>
           </div>
+          <h1 className="text-xl font-black italic text-[#f5c518] tracking-widest drop-shadow-[0_0_8px_rgba(245,197,24,0.5)]">
+            PAK 555 HACK
+          </h1>
         </div>
+        <span className="px-3 py-0.5 rounded-full bg-[#0d9488] text-white text-[10px] font-bold tracking-widest uppercase">
+          Dragon vs Tiger Predictor
+        </span>
+      </header>
 
-        <nav className="flex-1 p-4 space-y-2">
-          {navItems.map((item) => {
-            const isActive = location === item.href;
-            return (
-              <Link key={item.href} href={item.href} className={`flex items-center gap-3 px-4 py-3 rounded-md transition-all duration-200 font-mono text-sm ${isActive ? "bg-accent text-white border-l-2 border-red-500 box-glow-red/20" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"}`}>
-                <item.icon className={`w-4 h-4 ${isActive ? "text-red-500" : ""}`} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-border">
-          <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
-            <span>SYS_STATUS</span>
-            <span className="text-green-500 flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              ONLINE
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden relative">
-        {/* Mobile Header */}
-        <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card">
-          <div className="flex items-center gap-2">
-            <Activity className="w-5 h-5 text-red-500" />
-            <span className="font-bold font-mono">D/T ENGINE</span>
-          </div>
-        </div>
-
-        <main className="flex-1 overflow-auto bg-background p-4 md:p-8">
-          {children}
-        </main>
-      </div>
-      
-      {/* Mobile Nav */}
-      <nav className="md:hidden border-t border-border bg-card p-2 flex justify-around">
+      {/* Nav Tabs */}
+      <nav className="w-full bg-[#0f0f38] border-b border-[#1e1e50] flex overflow-x-auto hide-scrollbar">
         {navItems.map((item) => {
           const isActive = location === item.href;
           return (
-            <Link key={item.href} href={item.href} className={`flex flex-col items-center gap-1 p-2 rounded-md ${isActive ? "text-red-500" : "text-muted-foreground"}`}>
-              <item.icon className="w-5 h-5" />
-              <span className="text-[10px] font-mono">{item.label}</span>
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center gap-1 px-5 py-3 text-[10px] font-bold tracking-widest uppercase whitespace-nowrap flex-1 transition-all border-b-2 ${
+                isActive
+                  ? "border-[#f5c518] text-[#f5c518] bg-[#f5c518]/5"
+                  : "border-transparent text-gray-500 hover:text-gray-300"
+              }`}
+            >
+              <item.icon className="w-4 h-4" />
+              {item.label}
             </Link>
           );
         })}
       </nav>
+
+      {/* Page Content */}
+      <main className="flex-1 overflow-auto">
+        {children}
+      </main>
+
+      {/* Footer */}
+      <footer className="text-center py-4 border-t border-[#1e1e50]">
+        <p className="text-gray-600 text-xs">© 2024 PAK 555 HACK. All rights reserved.</p>
+        <p className="text-gray-700 text-[10px] mt-0.5">For entertainment purposes only.</p>
+      </footer>
+
+      <style>{`
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
     </div>
   );
 }
