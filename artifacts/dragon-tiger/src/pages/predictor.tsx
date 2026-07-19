@@ -11,8 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Zap, ListTree } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// UTILITY: Build Big Road columns from flat history
-// Same result → stack down (max 6 rows). Change → new column.
+// UTILITY: Build Big Road columns
 // ─────────────────────────────────────────────────────────────────────────────
 function buildBigRoadCols(beadPlate: Array<{ result: string }>): string[][] {
   const MAX_ROWS = 6;
@@ -40,19 +39,15 @@ function buildBigRoadCols(beadPlate: Array<{ result: string }>): string[][] {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UTILITY: Build derived road (Big Eye Boy / Small Road / Cockroach)
-// offset=1 → Big Eye Boy, offset=2 → Small Road, offset=3 → Cockroach
-// Returns flat array of "R" (red) | "B" (blue)
 // ─────────────────────────────────────────────────────────────────────────────
 function buildDerivedRoad(cols: string[][], offset: number): string[] {
   const result: string[] = [];
   for (let c = offset + 1; c < cols.length; c++) {
     for (let r = 0; r < cols[c].length; r++) {
       if (r === 0) {
-        // New column: check if reference column (c-1-offset) had > 1 entry
         const refLen = cols[c - 1 - offset]?.length ?? 0;
         result.push(refLen > 1 ? "R" : "B");
       } else {
-        // Same column continues: does previous column (c-1) have an entry at row (r-1)?
         const prevLen = cols[c - 1]?.length ?? 0;
         result.push(prevLen > r - 1 ? "R" : "B");
       }
@@ -62,25 +57,32 @@ function buildDerivedRoad(cols: string[][], offset: number): string[] {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// COMPONENT: RoadCard — wraps any road display
+// COMPONENT: RoadCard wrapper
 // ─────────────────────────────────────────────────────────────────────────────
 function RoadCard({
   title,
   emoji,
   children,
   count,
+  subtitle,
 }: {
   title: string;
   emoji: string;
   children: React.ReactNode;
   count: number;
+  subtitle?: string;
 }) {
   return (
     <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden">
       <div className="px-4 py-3 border-b border-[#2a2a5a] flex items-center justify-between">
-        <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">
-          {emoji} {title}
-        </span>
+        <div>
+          <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">
+            {emoji} {title}
+          </span>
+          {subtitle && (
+            <p className="text-gray-600 text-[10px] mt-0.5">{subtitle}</p>
+          )}
+        </div>
         <span className="text-gray-500 text-xs font-mono">n={count}</span>
       </div>
       {children}
@@ -88,8 +90,100 @@ function RoadCard({
   );
 }
 
+// small legend dot
+function Dot({
+  color,
+  label,
+  small,
+}: {
+  color: string;
+  label: string;
+  small?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className={`rounded-full border ${small ? "w-3 h-3" : "w-4 h-4"} ${color}`} />
+      <span className={`text-gray-400 font-bold ${small ? "text-[9px]" : "text-[10px]"}`}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-// COMPONENT: Big Road
+// PATTERN 1: Bead Plate (珠盘路) — simple sequential grid, 6 rows tall
+// ─────────────────────────────────────────────────────────────────────────────
+function BeadPlate({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
+  const ROWS = 6;
+  const grid: string[][] = [];
+  let col: string[] = [];
+  for (const entry of beadPlate) {
+    col.push(entry.result);
+    if (col.length >= ROWS) {
+      grid.push(col);
+      col = [];
+    }
+  }
+  if (col.length > 0) grid.push(col);
+  const visible = grid.slice(-18);
+
+  return (
+    <RoadCard
+      title="Bead Plate"
+      emoji="🟣"
+      count={beadPlate.length}
+      subtitle="珠盘路 — Sequence order (top to bottom, left to right)"
+    >
+      <div className="p-4 overflow-x-auto">
+        {beadPlate.length === 0 ? (
+          <p className="text-gray-600 text-sm py-3 text-center">
+            D ya T dabao — Bead Plate yahan dikhega
+          </p>
+        ) : (
+          <div
+            className="inline-grid gap-1"
+            style={{
+              gridTemplateRows: `repeat(${ROWS}, 2rem)`,
+              gridTemplateColumns: `repeat(${visible.length}, 2rem)`,
+            }}
+          >
+            {visible.map((c, ci) =>
+              Array.from({ length: ROWS }).map((_, ri) => {
+                const r = c[ri];
+                if (!r)
+                  return (
+                    <div
+                      key={`${ci}-${ri}`}
+                      className="w-8 h-8 rounded-full border border-[#2a2a5a]/20"
+                    />
+                  );
+                return (
+                  <div
+                    key={`${ci}-${ri}`}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-[11px] border-2 ${
+                      r === "D"
+                        ? "bg-red-600 border-red-400 text-white shadow-[0_0_8px_rgba(239,68,68,0.5)]"
+                        : "bg-blue-600 border-blue-400 text-white shadow-[0_0_8px_rgba(96,165,250,0.5)]"
+                    }`}
+                  >
+                    {r}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+      <div className="px-4 pb-3 flex items-center gap-4">
+        <Dot color="bg-red-600 border-red-400" label="Dragon" />
+        <Dot color="bg-blue-600 border-blue-400" label="Tiger" />
+      </div>
+    </RoadCard>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PATTERN 2: Big Road (大路) — main road
 // ─────────────────────────────────────────────────────────────────────────────
 function BigRoad({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
   const MAX_ROWS = 6;
@@ -97,7 +191,12 @@ function BigRoad({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
   const visible = cols.slice(-18);
 
   return (
-    <RoadCard title="Big Road" emoji="🎯" count={beadPlate.length}>
+    <RoadCard
+      title="Big Road"
+      emoji="🎯"
+      count={beadPlate.length}
+      subtitle="大路 — Same = stack down, Change = new column"
+    >
       <div className="p-4 overflow-x-auto">
         {beadPlate.length === 0 ? (
           <p className="text-gray-600 text-sm py-3 text-center">
@@ -148,23 +247,24 @@ function BigRoad({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// COMPONENT: Derived Road (Big Eye Boy / Small Road / Cockroach)
+// PATTERNS 3/4/5: Derived Roads (Big Eye Boy / Small Road / Cockroach)
 // ─────────────────────────────────────────────────────────────────────────────
 function DerivedRoad({
   beadPlate,
   offset,
   title,
   emoji,
+  subtitle,
 }: {
   beadPlate: Array<{ result: string }>;
   offset: number;
   title: string;
   emoji: string;
+  subtitle: string;
 }) {
   const cols = useMemo(() => buildBigRoadCols(beadPlate), [beadPlate]);
   const flat = useMemo(() => buildDerivedRoad(cols, offset), [cols, offset]);
 
-  // Lay flat results into a 4-row grid
   const ROWS = 4;
   const grid: string[][] = [];
   let col: string[] = [];
@@ -179,11 +279,11 @@ function DerivedRoad({
   const visible = grid.slice(-20);
 
   return (
-    <RoadCard title={title} emoji={emoji} count={flat.length}>
+    <RoadCard title={title} emoji={emoji} count={flat.length} subtitle={subtitle}>
       <div className="p-3 overflow-x-auto">
         {flat.length === 0 ? (
           <p className="text-gray-600 text-[11px] py-2 text-center">
-            Zyada data chahiye
+            Zyada data chahiye activate hone ke liye
           </p>
         ) : (
           <div
@@ -226,22 +326,216 @@ function DerivedRoad({
   );
 }
 
-// small legend dot
-function Dot({
-  color,
-  label,
-  small,
-}: {
-  color: string;
-  label: string;
-  small?: boolean;
-}) {
+// ─────────────────────────────────────────────────────────────────────────────
+// PATTERN 6: Last Results Strip — last 20 quick view
+// ─────────────────────────────────────────────────────────────────────────────
+function LastResultsStrip({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
+  const last20 = beadPlate.slice(-20);
+  const dCount = last20.filter((x) => x.result === "D").length;
+  const tCount = last20.filter((x) => x.result === "T").length;
+  const dPct = last20.length ? Math.round((dCount / last20.length) * 100) : 50;
+
   return (
-    <div className="flex items-center gap-1.5">
-      <div className={`rounded-full border ${small ? "w-3 h-3" : "w-4 h-4"} ${color}`} />
-      <span className={`text-gray-400 font-bold ${small ? "text-[9px]" : "text-[10px]"}`}>
-        {label}
-      </span>
+    <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#2a2a5a] flex items-center justify-between">
+        <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">
+          🔥 Last 20 Results
+        </span>
+        <div className="flex items-center gap-3 text-xs font-black">
+          <span className="text-red-400">D:{dCount}</span>
+          <span className="text-blue-400">T:{tCount}</span>
+        </div>
+      </div>
+      <div className="p-4 space-y-3">
+        {/* Result bubbles */}
+        <div className="flex flex-wrap gap-1.5">
+          {last20.length === 0 ? (
+            <p className="text-gray-600 text-sm w-full text-center py-2">
+              Koi result nahi abhi tak
+            </p>
+          ) : (
+            last20.map((entry, i) => (
+              <div
+                key={i}
+                className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-[11px] border-2 ${
+                  entry.result === "D"
+                    ? "bg-red-600 border-red-400 text-white shadow-[0_0_6px_rgba(239,68,68,0.4)]"
+                    : "bg-blue-600 border-blue-400 text-white shadow-[0_0_6px_rgba(96,165,250,0.4)]"
+                }`}
+              >
+                {entry.result}
+              </div>
+            ))
+          )}
+        </div>
+        {/* D vs T progress bar */}
+        {last20.length > 0 && (
+          <div>
+            <div className="h-3 rounded-full overflow-hidden bg-blue-600 relative">
+              <div
+                className="h-full bg-red-600 transition-all duration-500"
+                style={{ width: `${dPct}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[10px] font-bold mt-1">
+              <span className="text-red-400">Dragon {dPct}%</span>
+              <span className="text-blue-400">Tiger {100 - dPct}%</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PATTERN 7: Streak Pattern Visual — consecutive streak blocks
+// ─────────────────────────────────────────────────────────────────────────────
+function StreakPatternVisual({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
+  // Build streak blocks: [{result, count}]
+  const streaks: { result: string; count: number }[] = useMemo(() => {
+    const blocks: { result: string; count: number }[] = [];
+    for (const entry of beadPlate) {
+      if (blocks.length && blocks[blocks.length - 1].result === entry.result) {
+        blocks[blocks.length - 1].count++;
+      } else {
+        blocks.push({ result: entry.result, count: 1 });
+      }
+    }
+    return blocks.slice(-16);
+  }, [beadPlate]);
+
+  return (
+    <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#2a2a5a]">
+        <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">
+          📊 Streak Pattern
+        </span>
+        <p className="text-gray-600 text-[10px] mt-0.5">Consecutive runs — number = streak length</p>
+      </div>
+      <div className="p-4 overflow-x-auto">
+        {streaks.length === 0 ? (
+          <p className="text-gray-600 text-sm py-2 text-center">Koi data nahi</p>
+        ) : (
+          <div className="flex gap-2 items-end min-h-[80px]">
+            {streaks.map((block, i) => {
+              const height = Math.min(block.count * 20, 80);
+              return (
+                <div key={i} className="flex flex-col items-center gap-1">
+                  <span className="text-[10px] font-black text-gray-400">{block.count}</span>
+                  <div
+                    className={`w-8 rounded-t-lg border-2 transition-all ${
+                      block.result === "D"
+                        ? "bg-red-600/80 border-red-400 shadow-[0_0_8px_rgba(239,68,68,0.4)]"
+                        : "bg-blue-600/80 border-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.4)]"
+                    }`}
+                    style={{ height: `${height}px` }}
+                  />
+                  <span
+                    className={`text-[10px] font-black ${
+                      block.result === "D" ? "text-red-400" : "text-blue-400"
+                    }`}
+                  >
+                    {block.result}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PATTERN 8: Hot & Cold — which side is dominant in last 30
+// ─────────────────────────────────────────────────────────────────────────────
+function HotColdPanel({ beadPlate }: { beadPlate: Array<{ result: string }> }) {
+  const last30 = beadPlate.slice(-30);
+  const dCount = last30.filter((x) => x.result === "D").length;
+  const tCount = last30.filter((x) => x.result === "T").length;
+  const hot = dCount >= tCount ? "D" : "T";
+  const cold = hot === "D" ? "T" : "D";
+  const hotCount = hot === "D" ? dCount : tCount;
+  const coldCount = cold === "D" ? dCount : tCount;
+
+  // Alternation rate
+  let alternations = 0;
+  for (let i = 1; i < last30.length; i++) {
+    if (last30[i].result !== last30[i - 1].result) alternations++;
+  }
+  const altRate = last30.length > 1 ? Math.round((alternations / (last30.length - 1)) * 100) : 0;
+
+  // Current streak
+  let streakCount = 0;
+  let streakResult = "";
+  if (beadPlate.length > 0) {
+    streakResult = beadPlate[beadPlate.length - 1].result;
+    for (let i = beadPlate.length - 1; i >= 0; i--) {
+      if (beadPlate[i].result === streakResult) streakCount++;
+      else break;
+    }
+  }
+
+  return (
+    <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#2a2a5a]">
+        <span className="text-[#f5c518] font-black text-xs tracking-widest uppercase">
+          🌡️ Hot &amp; Cold — Last 30
+        </span>
+      </div>
+      <div className="p-4 grid grid-cols-2 gap-3">
+        {/* HOT */}
+        <div className={`rounded-xl border-2 p-3 text-center ${
+          hot === "D" ? "border-red-500/50 bg-red-500/10" : "border-blue-500/50 bg-blue-500/10"
+        }`}>
+          <div className="text-lg font-black text-[#f5c518]">🔥 HOT</div>
+          <div className={`text-4xl font-black mt-1 ${hot === "D" ? "text-red-400" : "text-blue-400"}`}>
+            {hot}
+          </div>
+          <div className="text-xs text-gray-400 font-bold mt-1">
+            {hot === "D" ? "Dragon" : "Tiger"} — {hotCount}x
+          </div>
+        </div>
+        {/* COLD */}
+        <div className={`rounded-xl border-2 p-3 text-center ${
+          cold === "D" ? "border-red-500/30 bg-red-500/5" : "border-blue-500/30 bg-blue-500/5"
+        }`}>
+          <div className="text-lg font-black text-blue-300">❄️ COLD</div>
+          <div className={`text-4xl font-black mt-1 opacity-60 ${cold === "D" ? "text-red-400" : "text-blue-400"}`}>
+            {cold}
+          </div>
+          <div className="text-xs text-gray-400 font-bold mt-1">
+            {cold === "D" ? "Dragon" : "Tiger"} — {coldCount}x
+          </div>
+        </div>
+        {/* Alternation rate */}
+        <div className="col-span-2 rounded-xl border border-[#2a2a5a] p-3 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Alternation Rate</div>
+            <div className="text-xs text-gray-400 mt-0.5">D↔T switch frequency</div>
+          </div>
+          <div className={`text-2xl font-black ${altRate >= 60 ? "text-green-400" : altRate >= 40 ? "text-yellow-400" : "text-red-400"}`}>
+            {altRate}%
+          </div>
+        </div>
+        {/* Current streak */}
+        {streakResult && (
+          <div className="col-span-2 rounded-xl border border-[#2a2a5a] p-3 flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Current Streak</div>
+              <div className="text-xs text-gray-400 mt-0.5">Running consecutive</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`text-3xl font-black ${streakResult === "D" ? "text-red-500" : "text-blue-400"}`}>
+                {streakResult}
+              </span>
+              <span className="text-2xl font-black text-white">×{streakCount}</span>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -310,13 +604,7 @@ export default function PredictorPage() {
   const isT = pData?.prediction === "T";
 
   const confColor = (c: number) =>
-    c >= 80
-      ? "#22c55e"
-      : c >= 60
-      ? "#f5c518"
-      : c >= 40
-      ? "#f97316"
-      : "#6b7280";
+    c >= 80 ? "#22c55e" : c >= 60 ? "#f5c518" : c >= 40 ? "#f97316" : "#6b7280";
 
   return (
     <div className="max-w-lg mx-auto px-4 py-5 space-y-4">
@@ -378,9 +666,7 @@ export default function PredictorPage() {
                       isD ? "text-red-500" : "text-blue-500"
                     } animate-pulse`}
                   />
-                  <span className="text-gray-500 font-black text-sm mt-1">
-                    VS
-                  </span>
+                  <span className="text-gray-500 font-black text-sm mt-1">VS</span>
                 </div>
 
                 <div
@@ -474,34 +760,51 @@ export default function PredictorPage() {
         </button>
       </div>
 
-      {/* ── 4 ROAD PATTERNS ── */}
+      {/* ════════════════════════════════════════════════════════
+          ALL 8 DT PATTERNS
+          ════════════════════════════════════════════════════════ */}
 
-      {/* 1. Big Road */}
+      {/* PATTERN 1: Last 20 Results Strip */}
+      <LastResultsStrip beadPlate={beadPlate} />
+
+      {/* PATTERN 2: Hot & Cold */}
+      <HotColdPanel beadPlate={beadPlate} />
+
+      {/* PATTERN 3: Bead Plate */}
+      <BeadPlate beadPlate={beadPlate} />
+
+      {/* PATTERN 4: Big Road */}
       <BigRoad beadPlate={beadPlate} />
 
-      {/* 2. Big Eye Boy */}
+      {/* PATTERN 5: Big Eye Boy */}
       <DerivedRoad
         beadPlate={beadPlate}
         offset={1}
         title="Big Eye Boy"
         emoji="👁️"
+        subtitle="大眼仔路 — Red=Repeat, Blue=Change (Big Road offset 1)"
       />
 
-      {/* 3. Small Road */}
+      {/* PATTERN 6: Small Road */}
       <DerivedRoad
         beadPlate={beadPlate}
         offset={2}
         title="Small Road"
         emoji="🔵"
+        subtitle="小路 — Red=Repeat, Blue=Change (Big Road offset 2)"
       />
 
-      {/* 4. Cockroach Road */}
+      {/* PATTERN 7: Cockroach Road */}
       <DerivedRoad
         beadPlate={beadPlate}
         offset={3}
         title="Cockroach Road"
         emoji="🪲"
+        subtitle="蟑螂路 — Red=Repeat, Blue=Change (Big Road offset 3)"
       />
+
+      {/* PATTERN 8: Streak Pattern Visual */}
+      <StreakPatternVisual beadPlate={beadPlate} />
 
       {/* ── AI SIGNALS ── */}
       {pData?.signals && pData.signals.length > 0 && (
@@ -515,11 +818,7 @@ export default function PredictorPage() {
             {pData.signals.map((signal, idx) => {
               const dSig = signal.direction === "D";
               const neutral = signal.direction === "NEUTRAL";
-              const col = neutral
-                ? "#6b7280"
-                : dSig
-                ? "#ef4444"
-                : "#60a5fa";
+              const col = neutral ? "#6b7280" : dSig ? "#ef4444" : "#60a5fa";
               return (
                 <div key={idx} className="space-y-1.5">
                   <div className="flex justify-between text-xs font-bold">
@@ -539,39 +838,6 @@ export default function PredictorPage() {
                 </div>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* ── STREAK ── */}
-      {pData?.streakInfo && pData.streakInfo.length >= 2 && (
-        <div className="bg-[#13133a] border border-[#2a2a5a] rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <div className="text-xs text-gray-500 uppercase tracking-widest font-bold mb-1">
-              Active Streak
-            </div>
-            <div className="flex items-center gap-2">
-              <span
-                className={`text-3xl font-black ${
-                  pData.streakInfo.current === "D"
-                    ? "text-red-500"
-                    : "text-blue-400"
-                }`}
-              >
-                {pData.streakInfo.current}
-              </span>
-              <span className="font-black text-xl text-white">
-                ×{pData.streakInfo.length}
-              </span>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-xs text-gray-500 uppercase tracking-widest font-bold mb-1">
-              Break Probability
-            </div>
-            <div className="text-2xl font-black text-[#f5c518]">
-              {(pData.streakInfo.breakProbability * 100).toFixed(1)}%
-            </div>
           </div>
         </div>
       )}
@@ -610,9 +876,7 @@ export default function PredictorPage() {
                     →{" "}
                     <span
                       className={`font-black ${
-                        pattern.prediction === "D"
-                          ? "text-red-400"
-                          : "text-blue-400"
+                        pattern.prediction === "D" ? "text-red-400" : "text-blue-400"
                       }`}
                     >
                       {pattern.prediction}
