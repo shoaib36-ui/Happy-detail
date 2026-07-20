@@ -1,0 +1,1 @@
+{"version":3,"file":"backtestInput.d.ts","sourceRoot":"","sources":["../../../src/generated/types/backtestInput.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,OAAO,KAAK,EAAE,yBAAyB,EAAE,MAAM,6BAA6B,CAAC;AAE7E,MAAM,WAAW,aAAa;IAC5B;;;SAGK;IACL,QAAQ,EAAE,yBAAyB,EAAE,CAAC;IACtC,kDAAkD;IAClD,UAAU,CAAC,EAAE,MAAM,CAAC;CACrB"}

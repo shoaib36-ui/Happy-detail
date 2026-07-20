@@ -1,26 +1,20 @@
-# Dependencies
+# Dependencies — never commit these (hundreds of MB)
 node_modules/
 .pnpm-store/
-
-# Build outputs
-dist/
-build/
-.tsbuildinfo
-*.tsbuildinfo
 
 # Environment files — NEVER commit real secrets
 .env
 .env.local
 .env.*.local
 
-# Drizzle migrations (local only)
+# Drizzle generated migrations (local only)
 drizzle/
 
-# Replit-specific
-.replit
-replit.nix
+# Replit internal / local tooling — not needed by anyone cloning
+.local/
+.agents/
+.cache/
 .upm/
-.config/
 
 # OS
 .DS_Store
@@ -37,9 +31,8 @@ pnpm-debug.log*
 *.swp
 *.swo
 
-# TypeScript build cache
+# TypeScript incremental build info (regenerated automatically)
 *.tsbuildinfo
 
-# Misc
-.cache/
+# Temp
 tmp/
